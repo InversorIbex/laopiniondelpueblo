@@ -1,3 +1,14 @@
+const POLITICAL = [
+  ["vivienda", "Vivienda"],
+  ["sanidad", "Sanidad"],
+  ["educacion", "Educación"],
+  ["empleo", "Empleo"],
+  ["impuestos", "Impuestos"],
+  ["pensiones", "Pensiones"],
+  ["transporte", "Transporte"],
+  ["corrupcion", "Corrupción"],
+];
+
 const CATEGORIES = {
   bache: "Calzada o bache",
   acera: "Acera o pavimento",
@@ -13,6 +24,7 @@ const CATEGORIES = {
   pintadas: "Pintadas o vandalismo",
   animales: "Animales o plagas",
   otros: "Otra cosa",
+  ...Object.fromEntries(POLITICAL),
 };
 
 const STATUSES = {
@@ -135,6 +147,7 @@ function assessVote({ user, complaint, value, distanceKm, now, recentVotes }) {
 
 module.exports = {
   CATEGORIES,
+  POLITICAL,
   STATUSES,
   RULES,
   haversineKm,

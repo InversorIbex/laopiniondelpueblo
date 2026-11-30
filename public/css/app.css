@@ -150,6 +150,25 @@ img { max-width: 100%; }
 }
 .menu a:hover, .menu button:hover { background: var(--beige); }
 
+.topics {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 8px 18px;
+  background: rgba(246, 241, 231, 0.96);
+  border-bottom: 1px solid var(--line);
+}
+.topics button {
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: var(--card);
+  font-weight: 800;
+  cursor: pointer;
+}
+.topics button.is-on { background: var(--sky-deep); color: #fffdf9; }
+
 .penalty {
   margin: 0;
   padding: 10px 18px;
@@ -342,7 +361,7 @@ textarea { resize: vertical; }
   display: grid;
   gap: 6px;
 }
-.map-tools button {
+.map-tools button, .map-dock button {
   border: 0;
   background: white;
   color: var(--ink);
@@ -354,6 +373,17 @@ textarea { resize: vertical; }
   cursor: pointer;
   text-align: left;
 }
+.map-dock {
+  position: absolute;
+  z-index: 900;
+  left: 10px;
+  right: 10px;
+  bottom: 16px;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+}
+.map-dock button { flex: none; }
 .map-tools button.is-on { background: var(--ink); color: white; }
 
 .pending-box {
@@ -380,6 +410,14 @@ textarea { resize: vertical; }
 .pin-pintadas { --pin: #d63384; }
 .pin-animales { --pin: #8d5a32; }
 .pin-otros { --pin: #607d8b; }
+.pin-vivienda { --pin: #1f6f93; }
+.pin-sanidad { --pin: #14958c; }
+.pin-educacion { --pin: #6d5cae; }
+.pin-empleo { --pin: #e0922a; }
+.pin-impuestos { --pin: #b85d78; }
+.pin-pensiones { --pin: #5c6bc0; }
+.pin-transporte { --pin: #00838f; }
+.pin-corrupcion { --pin: #d6453d; }
 .pin-draft { --pin: #1f6f93; }
 
 .cat-grid {
@@ -562,10 +600,12 @@ textarea { resize: vertical; }
     right: 8px;
     bottom: calc(8px + env(safe-area-inset-bottom));
     z-index: 650;
-    max-height: 42dvh;
+    height: var(--sheet, 76px);
+    max-height: 78dvh;
     border-radius: 20px;
+    touch-action: none;
   }
-  body.sheet-open .side { max-height: 72dvh; }
+  .map-dock { bottom: calc(var(--sheet, 76px) + 14px + env(safe-area-inset-bottom)); }
   body.reporting .side { display: none; }
   .sheet-handle {
     display: grid;

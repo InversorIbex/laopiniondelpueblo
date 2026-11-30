@@ -37,11 +37,12 @@
       <div id="account"></div>
     </div>
   </header>
+  <nav class="topics" aria-label="Quejas por tema político"></nav>
   <div id="penalty" class="penalty" hidden></div>
   <main id="contenido">
     <section class="view map-layout" data-view="mapa">
       <aside class="side" id="side">
-        <button class="sheet-handle" type="button" data-action="toggle-sheet" aria-controls="side-scroll">Territorio y quejas</button>
+        <button class="sheet-handle" type="button" aria-controls="side-scroll" aria-expanded="false">Estira para elegir la zona</button>
         <div class="side-scroll" id="side-scroll">
           <div class="intro">
             <p class="eyebrow">Calle a calle</p>
@@ -97,6 +98,14 @@
         <div class="map-tools">
           <button type="button" data-action="locate">Dónde estoy</button>
           <button type="button" id="satellite-toggle" data-action="satellite" aria-pressed="false">Satélite</button>
+        </div>
+        <div class="map-dock" aria-label="Elegir zona del mapa">
+          <button type="button" data-action="fit-spain">Mapa entero</button>
+          <button type="button" data-jump="peninsula">Península</button>
+          <button type="button" data-jump="canarias">Canarias</button>
+          <button type="button" data-jump="baleares">Baleares</button>
+          <button type="button" data-jump="ceuta">Ceuta</button>
+          <button type="button" data-jump="melilla">Melilla</button>
         </div>
         <p id="map-loading" class="map-loading">Cargando el mapa de España…</p>
         <form id="report-form" class="composer" hidden novalidate>

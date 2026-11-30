@@ -15,9 +15,18 @@ const GLYPHS = {
   pintadas: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M13.2 2.6h3.4V6h-3.4z"/><path fill="currentColor" d="M8 7h8.6v2.2H8z"/><path fill="currentColor" d="M6.8 9.2h11v9.6a2.2 2.2 0 0 1-2.2 2.2H9a2.2 2.2 0 0 1-2.2-2.2z"/><circle cx="18.8" cy="4" r="1.3" fill="currentColor"/></svg>',
   animales: '<svg viewBox="0 0 24 24"><circle cx="6" cy="8" r="2.1" fill="currentColor"/><circle cx="10.2" cy="4.8" r="2.1" fill="currentColor"/><circle cx="15.2" cy="4.8" r="2.1" fill="currentColor"/><circle cx="18.6" cy="8.4" r="2" fill="currentColor"/><ellipse cx="12.2" cy="15.6" rx="5" ry="4" fill="currentColor"/></svg>',
   otros: '<svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="2.2" fill="currentColor"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><circle cx="18" cy="12" r="2.2" fill="currentColor"/></svg>',
+  vivienda: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M3 11.2 12 4l9 7.2V20H3zM9.5 20v-6h5v6z"/></svg>',
+  sanidad: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg>',
+  educacion: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M2 9.2 12 4l10 5.2-10 5.2zM6 11.8v4.4L12 19l6-2.8v-4.4l-6 3z"/></svg>',
+  empleo: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M8 6.2h8V8H8zM4 8h16v12H4zM10 11.2h4v2h-4z"/></svg>',
+  impuestos: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h16v4H4zM6 10h12v2H6zM8 14h8v2H8zM10 18h4v2h-4z"/></svg>',
+  pensiones: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.2" fill="currentColor"/><path fill="currentColor" d="M5 19.4c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8z"/></svg>',
+  transporte: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 3h12a2 2 0 0 1 2 2v10H4V5a2 2 0 0 1 2-2zM6 17h2.2l-1.2 3H5.2zM15.8 17H18l1.8 3h-1.8zM7 13h3v2H7zm7 0h3v2h-3z"/></svg>',
+  corrupcion: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.4 14.6 9h6.8l-5.5 4.1 2.1 6.6L12 15.8 6 19.7l2.1-6.6L2.6 9h6.8z"/></svg>',
   draft: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.4c3.8 0 6.8 3 6.8 6.7 0 4.8-6.8 12.5-6.8 12.5S5.2 13.9 5.2 9.1C5.2 5.4 8.2 2.4 12 2.4zm0 4.2a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2z"/></svg>',
 };
 
+const SPAIN = [[27.5, -18.2], [43.9, 4.4]];
 const JUMPS = {
   peninsula: [40.2, -3.7, 6],
   canarias: [28.4, -16.1, 7],
@@ -92,6 +101,7 @@ const state = {
   reportMode: false,
   category: "",
   categories: {},
+  political: [],
   filters: { ccaa: "", provincia: "", municipio: "", municipioCode: "", category: "", hideResolved: false, orden: "recientes" },
   munCache: new Map(),
   placeSeq: 0,
@@ -199,6 +209,8 @@ async function boot() {
   state.user = me.user;
   state.stats = stats;
   state.categories = meta.categories || {};
+  state.political = Array.isArray(meta.political) ? meta.political : [];
+  renderTopics();
   renderAccount();
   renderStats();
   fillCcaa();
@@ -207,6 +219,15 @@ async function boot() {
   initMap();
   bind();
   route();
+}
+
+function renderTopics() {
+  const bar = document.querySelector(".topics");
+  if (!bar) return;
+  const current = state.political.some((topic) => topic.id === state.filters.category) ? state.filters.category : "";
+  const items = [{ id: "", label: "La calle" }, ...state.political];
+  bar.innerHTML = items.map((topic) =>
+    `<button type="button" data-topic="${esc(topic.id)}" class="${topic.id === current ? "is-on" : ""}">${esc(topic.label)}</button>`).join("");
 }
 
 function renderStats() {
@@ -321,10 +342,62 @@ function renderReportCats() {
   $("#report-cats").innerHTML = categoryList().map(([id, label]) => `<button type="button" class="chip ${state.category === id ? "is-on" : ""}" data-report-cat="${id}">${swatch(id)}${esc(label)}</button>`).join("");
 }
 
+function fitSpain() {
+  if (!state.map) return;
+  const mobile = window.matchMedia("(max-width: 900px)").matches;
+  const sheet = mobile ? (document.getElementById("side")?.getBoundingClientRect().height || 76) : 0;
+  state.map.invalidateSize();
+  state.map.fitBounds(SPAIN, { paddingTopLeft: [16, 16], paddingBottomRight: [16, sheet + 56] });
+}
+
+function setSheet(px) {
+  const peek = 76;
+  const max = Math.round(window.innerHeight * 0.78);
+  const h = Math.max(peek, Math.min(max, Math.round(px)));
+  document.documentElement.style.setProperty("--sheet", `${h}px`);
+  const handle = document.querySelector(".sheet-handle");
+  if (handle) {
+    const open = h > peek + 24;
+    handle.setAttribute("aria-expanded", open ? "true" : "false");
+    handle.textContent = open ? "Baja el panel para ver el mapa entero" : "Estira para elegir la zona";
+  }
+  state.map?.invalidateSize();
+}
+
+function bindSheet() {
+  const handle = document.querySelector(".sheet-handle");
+  const side = document.getElementById("side");
+  if (!handle || !side) return;
+  let startY = 0;
+  let startH = 0;
+  let dragging = false;
+  handle.addEventListener("pointerdown", (event) => {
+    if (window.matchMedia("(min-width: 901px)").matches) return;
+    dragging = true;
+    startY = event.clientY;
+    startH = side.getBoundingClientRect().height;
+    handle.setPointerCapture(event.pointerId);
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (!dragging) return;
+    setSheet(startH + (startY - event.clientY));
+  });
+  const end = (event) => {
+    if (!dragging) return;
+    dragging = false;
+    const moved = Math.abs(startY - event.clientY);
+    if (moved < 8) setSheet(side.getBoundingClientRect().height > 120 ? 76 : Math.round(window.innerHeight * 0.46));
+    else if (side.getBoundingClientRect().height < 140) setSheet(76);
+    if (side.getBoundingClientRect().height < 140) fitSpain();
+  };
+  handle.addEventListener("pointerup", end);
+  handle.addEventListener("pointercancel", end);
+}
+
 function initMap() {
   state.map = L.map("map", {
     zoomControl: true,
-    minZoom: 5,
+    minZoom: 4,
     maxZoom: 19,
     maxBounds: [[24, -22], [46, 6]],
     maxBoundsViscosity: 0.6,
@@ -338,6 +411,7 @@ function initMap() {
   });
   loadBoundaries();
   reloadPins();
+  setTimeout(fitSpain, 60);
 }
 
 async function loadBoundaries() {
@@ -948,6 +1022,24 @@ async function route() {
     await renderDetail(id);
     return;
   }
+  if (name === "tema" && id && state.political.some((topic) => topic.id === id)) {
+    state.filters.category = id;
+    state.category = id;
+    show("mapa");
+    renderTopics();
+    renderLegend();
+    renderReportCats();
+    await reloadPins();
+    return;
+  }
+  if (name === "mapa" && state.political.some((topic) => topic.id === state.filters.category)) {
+    state.filters.category = "";
+    renderTopics();
+    renderLegend();
+    show("mapa");
+    await reloadPins();
+    return;
+  }
   const view = ["mapa", "quejas", "como", "moderar", "mias"].includes(name) ? name : "mapa";
   show(view);
   if (view === "quejas") await renderList();
@@ -959,18 +1051,29 @@ function bind() {
   window.addEventListener("hashchange", () => {
     route().catch((error) => toast(error.message));
   });
+  bindSheet();
 
   document.addEventListener("click", (event) => {
     const jump = event.target.closest("[data-jump]");
     if (jump) {
       const [lat, lng, zoom] = JUMPS[jump.dataset.jump];
+      if (window.matchMedia("(max-width: 900px)").matches) setSheet(76);
       state.map.setView([lat, lng], zoom);
+      return;
+    }
+    const topic = event.target.closest("[data-topic]");
+    if (topic) {
+      const id = topic.dataset.topic;
+      const next = id ? `#/tema/${id}` : "#/mapa";
+      if (location.hash === next) route().catch((error) => toast(error.message));
+      else location.hash = next;
       return;
     }
     const cat = event.target.closest("[data-cat]");
     if (cat) {
       state.filters.category = cat.dataset.cat;
       renderLegend();
+      renderTopics();
       reloadPins().catch((error) => toast(error.message));
       return;
     }
@@ -1005,8 +1108,11 @@ function bind() {
     const action = actionEl.dataset.action;
     if (action === "locate") goToMyLocation();
     if (action === "satellite") setBasemap(state.basemap === "satelite" ? "calle" : "satelite");
+    if (action === "fit-spain") {
+      if (window.matchMedia("(max-width: 900px)").matches) setSheet(76);
+      fitSpain();
+    }
     if (action === "open-review") state.modTab = "pending";
-    if (action === "toggle-sheet") document.body.classList.toggle("sheet-open");
     if (action === "report") startReport();
     if (action === "cancel-report") cancelReport();
     if (action === "auth") openAuth("login");

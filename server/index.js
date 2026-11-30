@@ -8,6 +8,7 @@ const dbApi = require("./db");
 const geo = require("./geo");
 const {
   CATEGORIES,
+  POLITICAL,
   STATUSES,
   RULES,
   haversineKm,
@@ -73,7 +74,12 @@ function createApp() {
   });
 
   app.get("/api/meta", (req, res) => {
-    res.json({ categories: CATEGORIES, statuses: STATUSES, rules: RULES });
+    res.json({
+      categories: CATEGORIES,
+      political: POLITICAL.map(([id, label]) => ({ id, label })),
+      statuses: STATUSES,
+      rules: RULES,
+    });
   });
 
   app.get("/api/geo/arbol", (req, res) => {

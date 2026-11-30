@@ -1,4 +1,4 @@
-const POLITICAL = [
+const SOCIETY = [
   ["vivienda", "Vivienda"],
   ["sanidad", "Sanidad"],
   ["educacion", "Educación"],
@@ -7,6 +7,32 @@ const POLITICAL = [
   ["pensiones", "Pensiones"],
   ["transporte", "Transporte"],
   ["corrupcion", "Corrupción"],
+];
+
+// Sigue en null hasta el día de la investidura. No inventar programa ni medidas.
+const GOVERNMENT_FORMED_ON = null;
+
+const INSULTS = [
+  "idiota",
+  "imbecil",
+  "gilipollas",
+  "subnormal",
+  "capullo",
+  "mamon",
+  "mamona",
+  "cabron",
+  "cabrona",
+  "hijoputa",
+  "hijaputa",
+  "puta",
+  "puto",
+  "zorra",
+  "maricon",
+  "marica",
+  "retrasado",
+  "mongolo",
+  "negrata",
+  "sudaca",
 ];
 
 const CATEGORIES = {
@@ -24,7 +50,6 @@ const CATEGORIES = {
   pintadas: "Pintadas o vandalismo",
   animales: "Animales o plagas",
   otros: "Otra cosa",
-  ...Object.fromEntries(POLITICAL),
 };
 
 const STATUSES = {
@@ -145,9 +170,60 @@ function assessVote({ user, complaint, value, distanceKm, now, recentVotes }) {
   };
 }
 
+function foldSpeech(text) {
+  return String(text || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/0/g, "o")
+    .replace(/1/g, "i")
+    .replace(/3/g, "e")
+    .replace(/4/g, "a")
+    .replace(/5/g, "s")
+    .replace(/@/g, "a")
+    .replace(/(.)\1{2,}/g, "$1$1")
+    .replace(/[^a-z\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hasInsult(text) {
+  const folded = ` ${foldSpeech(text)} `;
+  const compact = folded.replace(/\s+/g, "");
+  if (compact.includes("hijodeputa") || compact.includes("hijadeputa")) return true;
+  return INSULTS.some((word) => folded.includes(` ${word} `));
+}
+
+function checkIdea({ topic, title, body }) {
+  const topics = Object.fromEntries(SOCIETY);
+  if (!topics[topic]) {
+    return "Elige un tema: vivienda, sanidad, educación, empleo, impuestos, pensiones, transporte o corrupción.";
+  }
+  const cleanTitle = String(title || "").replace(/\s+/g, " ").trim();
+  const cleanBody = String(body || "").replace(/\r\n/g, "\n").trim();
+  if (cleanTitle.length < 12 || cleanTitle.length > 120) return "El título necesita entre 12 y 120 caracteres.";
+  if (cleanBody.length < 40 || cleanBody.length > 1500) return "La idea necesita entre 40 y 1500 caracteres.";
+  if (/https?:\/\/|www\./i.test(`${cleanTitle}\n${cleanBody}`)) return "La idea no puede llevar enlaces.";
+  if (hasInsult(`${cleanTitle}\n${cleanBody}`)) return "Ese texto lleva un insulto y no se publica.";
+  return null;
+}
+
+function governmentStatus(now = new Date()) {
+  const formedOn = GOVERNMENT_FORMED_ON;
+  if (!formedOn) return { open: false, formedOn: null, pledges: [], measures: [] };
+  const madrid = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Madrid",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  return { open: madrid >= formedOn, formedOn, pledges: [], measures: [] };
+}
+
 module.exports = {
   CATEGORIES,
-  POLITICAL,
+  SOCIETY,
+  GOVERNMENT_FORMED_ON,
   STATUSES,
   RULES,
   haversineKm,
@@ -156,4 +232,7 @@ module.exports = {
   isTrustedComplaint,
   voteRestriction,
   assessVote,
+  hasInsult,
+  checkIdea,
+  governmentStatus,
 };

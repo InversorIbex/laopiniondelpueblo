@@ -150,24 +150,32 @@ img { max-width: 100%; }
 }
 .menu a:hover, .menu button:hover { background: var(--beige); }
 
-.topics {
+.topic-row {
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding: 8px 18px;
-  background: rgba(246, 241, 231, 0.96);
-  border-bottom: 1px solid var(--line);
+  margin: 4px 0 16px;
+  padding-bottom: 4px;
 }
-.topics button {
+.topic-row a {
   flex: none;
-  border: 0;
+  text-decoration: none;
+  color: var(--ink);
   border-radius: 999px;
   padding: 8px 14px;
   background: var(--card);
   font-weight: 800;
-  cursor: pointer;
 }
-.topics button.is-on { background: var(--sky-deep); color: #fffdf9; }
+.topic-row a.is-on { background: var(--lav-deep); color: #fffdf9; }
+.idea-form, .closed-note {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+.idea-form { display: grid; gap: 10px; }
+.closed-note { background: var(--lav); }
 
 .penalty {
   margin: 0;

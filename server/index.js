@@ -8,14 +8,24 @@ const dbApi = require("./db");
 const geo = require("./geo");
 const {
   CATEGORIES,
-  POLITICAL,
+  SOCIETY,
   STATUSES,
   RULES,
   haversineKm,
   shouldRemove,
   assessVote,
   voteRestriction,
+  checkIdea,
+  governmentStatus,
 } = require("./logic");
+const pages = require("./pages");
+
+const IDEA_SELECT = `SELECT i.id, i.topic, i.title, i.body, i.created_at, u.username AS author,
+  (SELECT COUNT(*) FROM idea_supports s WHERE s.idea_id = i.id) AS support_count,
+  (SELECT COUNT(*) FROM idea_supports s WHERE s.idea_id = i.id AND s.user_id = ?) AS mine
+ FROM ideas i JOIN users u ON u.id = i.author_user_id`;
+
+const SOCIETY_LABEL = Object.fromEntries(SOCIETY);
 
 const ROOT = path.join(__dirname, "..");
 const PUBLIC = path.join(ROOT, "public");
@@ -56,10 +66,23 @@ function createApp() {
   });
 
   app.use("/vendor/leaflet", express.static(path.join(ROOT, "node_modules", "leaflet", "dist"), { maxAge: "7d" }));
-  app.use(express.static(PUBLIC));
-  app.get("/", (req, res) => {
-    res.redirect(302, "/index.html");
+  app.get("/", (req, res) => sendHtml(req, res, pages.PAGES.calle));
+  app.get("/sociedad", (req, res) => sendHtml(req, res, pages.PAGES.sociedad));
+  app.get("/sociedad/:topic", (req, res) => {
+    const spec = pages.topicPage(req.params.topic);
+    if (!spec) return sendMissing(res);
+    sendHtml(req, res, spec);
   });
+  app.get("/gobierno", (req, res) => sendHtml(req, res, pages.PAGES.gobierno));
+  app.get("/sitemap.xml", (req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.type("application/xml").send(pages.sitemapXml(originOf(req)));
+  });
+  app.get("/robots.txt", (req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.type("text/plain").send(pages.robotsTxt(originOf(req)));
+  });
+  app.use(express.static(PUBLIC));
 
   app.get("/uploads/:file", (req, res) => {
     const name = req.params.file;
@@ -76,11 +99,59 @@ function createApp() {
   app.get("/api/meta", (req, res) => {
     res.json({
       categories: CATEGORIES,
-      political: POLITICAL.map(([id, label]) => ({ id, label })),
+      society: SOCIETY.map(([id, label]) => ({ id, label })),
+      government: governmentStatus(),
       statuses: STATUSES,
       rules: RULES,
     });
   });
+
+  app.get("/api/gobierno", (req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.json(governmentStatus());
+  });
+
+  app.get("/api/ideas", asyncHandler(async (req, res) => {
+    const topic = String(req.query.topic || "");
+    if (topic && !SOCIETY.some(([id]) => id === topic)) return sendError(res, 400, "Ese tema no existe.");
+    const viewer = await currentUser(req);
+    const rows = await db.prepare(IDEA_SELECT + " WHERE (? = '' OR i.topic = ?) ORDER BY i.created_at DESC LIMIT 80").all(viewer?.id || 0, topic, topic);
+    res.json(rows.map(presentIdea));
+  }));
+
+  app.post("/api/ideas", limit("idea", 12, 60 * 60 * 1000), asyncHandler(async (req, res) => {
+    const user = await currentUser(req);
+    if (!user) return sendError(res, 401, "Entra con tu cuenta para proponer una idea.");
+    const topic = String(req.body?.topic || "");
+    const title = cleanText(req.body?.title).replace(/\s+/g, " ");
+    const body = cleanText(req.body?.body);
+    const problem = checkIdea({ topic, title, body });
+    if (problem) return sendError(res, 400, problem);
+    const info = await db
+      .prepare("INSERT INTO ideas (topic, title, body, author_user_id, created_at) VALUES (?, ?, ?, ?, ?)")
+      .run(topic, title, body, user.id, new Date().toISOString());
+    const row = await db.prepare(IDEA_SELECT + " WHERE i.id = ?").get(user.id, Number(info.lastInsertRowid));
+    res.status(201).json({ idea: presentIdea(row) });
+  }));
+
+  app.post("/api/ideas/:id/apoyo", asyncHandler(async (req, res) => {
+    const user = await currentUser(req);
+    if (!user) return sendError(res, 401, "Entra con tu cuenta para apoyar una idea.");
+    const id = Number(req.params.id);
+    const idea = await db.prepare("SELECT id, author_user_id FROM ideas WHERE id = ?").get(id);
+    if (!idea) return sendError(res, 404, "No encontramos esa idea.");
+    if (idea.author_user_id === user.id) return sendError(res, 400, "No puedes apoyar tu propia idea.");
+    const existing = await db.prepare("SELECT idea_id FROM idea_supports WHERE idea_id = ? AND user_id = ?").get(id, user.id);
+    if (existing) {
+      await db.prepare("DELETE FROM idea_supports WHERE idea_id = ? AND user_id = ?").run(id, user.id);
+    } else {
+      await db
+        .prepare("INSERT INTO idea_supports (idea_id, user_id, created_at) VALUES (?, ?, ?)")
+        .run(id, user.id, new Date().toISOString());
+    }
+    const row = await db.prepare(IDEA_SELECT + " WHERE i.id = ?").get(user.id, id);
+    res.json({ idea: presentIdea(row) });
+  }));
 
   app.get("/api/geo/arbol", (req, res) => {
     res.json(geo.tree());
@@ -835,6 +906,38 @@ function cleanup(req, result) {
 function sendError(res, status, error) {
   res.status(status).json({ error });
   return res;
+}
+
+function originOf(req) {
+  const configured = String(process.env.SITE_URL || "").replace(/\/$/, "");
+  if (configured) return configured;
+  const forwarded = String(req.get("x-forwarded-proto") || req.protocol || "http").split(",")[0].trim();
+  return `${forwarded}://${req.get("host")}`;
+}
+
+function sendHtml(req, res, spec) {
+  res.setHeader("Cache-Control", "no-cache");
+  res.type("html").send(pages.renderPage(spec, originOf(req)));
+}
+
+function sendMissing(res) {
+  res.status(404).type("html").send(
+    "<!DOCTYPE html><html lang=\"es\"><meta charset=\"utf-8\"><title>No encontramos esa página · El Pueblo Tiene la Opinión</title><body><p>No encontramos esa página.</p><p><a href=\"/\">Volver al mapa</a></p></body></html>"
+  );
+}
+
+function presentIdea(row) {
+  return {
+    id: row.id,
+    topic: row.topic,
+    topicLabel: SOCIETY_LABEL[row.topic] || row.topic,
+    title: row.title,
+    body: row.body,
+    author: row.author,
+    supportCount: row.support_count || 0,
+    supported: Number(row.mine) > 0,
+    createdAt: row.created_at,
+  };
 }
 
 function asyncHandler(fn) {

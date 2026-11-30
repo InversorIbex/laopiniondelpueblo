@@ -181,6 +181,71 @@ test("flujo de queja, moderación, voto y abuso", async (t) => {
   const exported = await mod.send("/api/mod/export?municipio=Madrid");
   assert.equal(exported.status, 200);
   assert.match(exported.body, /Hay un bache hondo/);
+
+  const street = new FormData();
+  street.set("lat", "40.4168");
+  street.set("lng", "-3.7038");
+  street.set("category", "vivienda");
+  street.set("comment", "Esto es un tema de sociedad y no debe entrar como queja de la calle.");
+  street.set("aliasMode", "auto");
+  const mixed = await anon.send("/api/complaints", { method: "POST", body: street });
+  assert.equal(mixed.status, 400);
+
+  const guestIdea = await anon.send("/api/ideas", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      topic: "sanidad",
+      title: "Más médicos de familia",
+      body: "En los pueblos hace falta consulta todos los días, no solo dos mañanas por semana.",
+    }),
+  });
+  assert.equal(guestIdea.status, 401);
+
+  const idea = await near.send("/api/ideas", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      topic: "sanidad",
+      title: "Más médicos de familia",
+      body: "En los pueblos hace falta consulta todos los días, no solo dos mañanas por semana.",
+    }),
+  });
+  assert.equal(idea.status, 201, idea.body?.error);
+
+  const insult = await near.send("/api/ideas", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      topic: "impuestos",
+      title: "Bajar el IRPF",
+      body: "El ministro es un idiota y por eso hay que cambiar el tramo más bajo del impuesto.",
+    }),
+  });
+  assert.equal(insult.status, 400);
+
+  const listedIdeas = await anon.send("/api/ideas?topic=sanidad");
+  assert.equal(listedIdeas.status, 200);
+  assert.ok(listedIdeas.body.some((item) => item.id === idea.body.idea.id));
+
+  const support = await farUser.send(`/api/ideas/${idea.body.idea.id}/apoyo`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({}),
+  });
+  assert.equal(support.status, 200, support.body?.error);
+  assert.equal(support.body.idea.supportCount, 1);
+
+  const gobierno = await anon.send("/gobierno");
+  assert.equal(gobierno.status, 200);
+  assert.match(gobierno.body, /Control al gobierno/);
+  assert.match(gobierno.body, /cuando empiecen a gobernar/);
+  const sitemap = await anon.send("/sitemap.xml");
+  assert.match(sitemap.body, /\/sociedad\/sanidad/);
+  assert.match(sitemap.body, /\/gobierno/);
+  const home = await anon.send("/");
+  assert.match(home.body, /Quejas de la calle en el mapa de España/);
+  assert.doesNotMatch(home.body, /Quejas por tema político/);
 });
 
 async function register(username) {

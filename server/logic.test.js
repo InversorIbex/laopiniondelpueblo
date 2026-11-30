@@ -7,6 +7,9 @@ const {
   assessVote,
   isTrustedComplaint,
   RULES,
+  CATEGORIES,
+  checkIdea,
+  governmentStatus,
 } = require("./logic");
 
 test("la distancia de 10 km separa un voto válido de uno lejano", () => {
@@ -84,4 +87,35 @@ test("durante la penalización solo valen confirmaciones de quejas con consenso"
   assert.equal(rehab.ok, true);
   assert.equal(rehab.skipRadius, true);
   assert.equal(rehab.isRehab, true);
+});
+
+test("la calle no mezcla temas de sociedad y un insulto no se publica", () => {
+  assert.equal(CATEGORIES.vivienda, undefined);
+  assert.equal(CATEGORIES.bache, "Calzada o bache");
+  const clean = checkIdea({
+    topic: "sanidad",
+    title: "Más médicos de familia",
+    body: "En los pueblos hace falta consulta todos los días, no solo dos mañanas por semana.",
+  });
+  assert.equal(clean, null);
+  const insult = checkIdea({
+    topic: "impuestos",
+    title: "Bajar el IRPF",
+    body: "El ministro es un idiota y por eso hay que cambiar el tramo más bajo del impuesto.",
+  });
+  assert.match(insult, /insulto/);
+  const corruption = checkIdea({
+    topic: "corrupcion",
+    title: "Publicar los contratos",
+    body: "Los contratos mayores del Estado tienen que verse completos, con la empresa y el importe.",
+  });
+  assert.equal(corruption, null);
+});
+
+test("el control al gobierno sigue cerrado mientras no haya fecha", () => {
+  const status = governmentStatus(new Date("2026-11-30T18:00:00Z"));
+  assert.equal(status.open, false);
+  assert.equal(status.formedOn, null);
+  assert.deepEqual(status.pledges, []);
+  assert.deepEqual(status.measures, []);
 });

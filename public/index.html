@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>El Pueblo Tiene la Opinión</title>
-  <meta name="description" content="Los vecinos reportan lo que falla en la calle. Las quejas se ordenan por comunidad, provincia y ayuntamiento.">
+  <title>Quejas de la calle en el mapa de España · El Pueblo Tiene la Opinión</title>
+  <meta name="description" content="Señala baches, farolas, aceras y basura en tu municipio. Voluntario: no es un parte oficial del ayuntamiento.">
   <meta name="theme-color" content="#f6f1e7">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,10 +13,10 @@
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/css/app.css">
 </head>
-<body>
+<body data-page="calle" data-topic="">
   <a class="skip" href="#contenido">Saltar al contenido</a>
   <header class="top">
-    <a class="brand" href="#/mapa">
+    <a class="brand" href="/">
       <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
         <rect width="48" height="48" rx="16" fill="#b7e4d4"/>
         <path d="M13 15h20a8 8 0 0 1 8 8 8 8 0 0 1-8 8H22l-6 5.5V31h-3a8 8 0 0 1-8-8 8 8 0 0 1 8-8z" fill="#fffdf9"/>
@@ -25,19 +25,20 @@
       <span class="brand-name">El Pueblo Tiene la Opinión</span>
     </a>
     <nav class="nav" aria-label="Secciones">
-      <a data-nav="mapa" href="#/mapa">Mapa</a>
-      <a data-nav="quejas" href="#/quejas">Quejas</a>
-      <a data-nav="como" href="#/como">Cómo funciona</a>
+      <a data-nav="mapa" href="/">La calle</a>
+      <a data-nav="sociedad" href="/sociedad">La sociedad</a>
+      <a data-nav="gobierno" href="/gobierno">Control al gobierno</a>
+      <a data-nav="quejas" href="/#/quejas">Quejas</a>
+      <a data-nav="como" href="/#/como">Cómo funciona</a>
       <a href="/app/">App</a>
-      <a data-nav="moderar" href="#/moderar" hidden>Moderación</a>
+      <a data-nav="moderar" href="/#/moderar" hidden>Moderación</a>
     </nav>
     <div class="top-actions">
-      <a class="btn btn-mint btn-small" id="review-link" href="#/moderar" data-action="open-review" hidden>Aprobar</a>
+      <a class="btn btn-mint btn-small" id="review-link" href="/#/moderar" data-action="open-review" hidden>Aprobar</a>
       <button class="btn btn-primary" type="button" data-action="report">Reportar</button>
       <div id="account"></div>
     </div>
   </header>
-  <nav class="topics" aria-label="Quejas por tema político"></nav>
   <div id="penalty" class="penalty" hidden></div>
   <main id="contenido">
     <section class="view map-layout" data-view="mapa">
@@ -47,7 +48,7 @@
           <div class="intro">
             <p class="eyebrow">Calle a calle</p>
             <h1>Tu barrio también cuenta</h1>
-            <p>Cuéntanos qué falla en la calle. Lo asociamos al ayuntamiento para que pueda llegar a quien lo arregla.</p>
+            <p>Cuéntanos qué falla en la calle. Lo asociamos al ayuntamiento para que pueda llegar a quien lo arregla. Las ideas de sanidad, empleo o impuestos están en La sociedad, no en este mapa.</p>
             <p class="stats" id="stats">Cargando el recuento…</p>
             <button class="btn btn-primary btn-block" type="button" data-action="report">Colocar una queja en el mapa</button>
             <p class="hint">O toca el mapa: la ficha para contarlo se abre encima, sin usar este panel.</p>
@@ -172,6 +173,41 @@
         </header>
         <p class="lede">Aquí aparecen las de tu cuenta y las anónimas enviadas desde este navegador, también si siguen en revisión.</p>
         <div id="mine" class="cards"></div>
+      </div>
+    </section>
+
+    <section class="view view-page" data-view="sociedad" hidden>
+      <div class="page">
+        <p class="eyebrow">La sociedad</p>
+        <h1 id="society-heading">Ideas para mejorar lo que nos afecta a todos</h1>
+        <p class="lede">Esto no es el mapa de la calle. Aquí quien tiene cuenta propone una idea sobre sanidad, empleo, impuestos u otro tema. Los insultos no se publican.</p>
+        <nav id="society-topics" class="topic-row" aria-label="Temas de sociedad"><!--topics--></nav>
+        <p id="idea-gate" class="closed-note">Entra con tu cuenta para proponer una idea. <button class="btn btn-primary btn-small" type="button" data-action="auth">Entrar</button></p>
+        <form id="idea-form" class="idea-form" hidden>
+          <label>Tema
+            <select id="idea-topic" name="topic" required></select>
+          </label>
+          <label>Título
+            <input id="idea-title" name="title" type="text" maxlength="120" required placeholder="Una frase clara, sin insultos">
+          </label>
+          <label>La idea
+            <textarea id="idea-body" name="body" rows="5" maxlength="1500" required placeholder="Qué cambiarías y por qué."></textarea>
+          </label>
+          <p id="idea-error" class="form-error" hidden></p>
+          <button class="btn btn-primary" type="submit">Publicar idea</button>
+        </form>
+        <div id="ideas" class="cards"></div>
+      </div>
+    </section>
+
+    <section class="view view-page" data-view="gobierno" hidden>
+      <div class="page prose">
+        <p class="eyebrow">Cuando haya gobierno</p>
+        <h1>Control al gobierno</h1>
+        <div id="gobierno-state" class="closed-note">
+          <p>Esta página se pondrá en marcha cuando empiecen a gobernar. Hasta ese día no hay votos, ni medidas, ni un listado del programa.</p>
+          <p>El día que haya gobierno, cada persona registrada podrá dar un voto al día sobre la gestión, anotar las medidas que se vayan tomando y marcar qué puntos del programa se han cumplido. El programa se copiará del texto oficial: no se inventa aquí.</p>
+        </div>
       </div>
     </section>
 

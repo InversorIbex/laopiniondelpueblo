@@ -101,7 +101,7 @@ const state = {
   reportMode: false,
   category: "",
   categories: {},
-  political: [],
+  society: [],
   filters: { ccaa: "", provincia: "", municipio: "", municipioCode: "", category: "", hideResolved: false, orden: "recientes" },
   munCache: new Map(),
   placeSeq: 0,
@@ -209,25 +209,75 @@ async function boot() {
   state.user = me.user;
   state.stats = stats;
   state.categories = meta.categories || {};
-  state.political = Array.isArray(meta.political) ? meta.political : [];
-  renderTopics();
+  state.society = Array.isArray(meta.society) ? meta.society : [];
   renderAccount();
+  bind();
+  const page = document.body.dataset.page || "calle";
+  if (page === "sociedad") {
+    show("sociedad");
+    await renderSociety();
+    return;
+  }
+  if (page === "gobierno") {
+    show("gobierno");
+    await renderGovernment();
+    return;
+  }
   renderStats();
   fillCcaa();
   renderLegend();
   renderReportCats();
   initMap();
-  bind();
   route();
+  if (new URLSearchParams(location.search).get("reportar") === "1") startReport();
 }
 
-function renderTopics() {
-  const bar = document.querySelector(".topics");
-  if (!bar) return;
-  const current = state.political.some((topic) => topic.id === state.filters.category) ? state.filters.category : "";
-  const items = [{ id: "", label: "La calle" }, ...state.political];
-  bar.innerHTML = items.map((topic) =>
-    `<button type="button" data-topic="${esc(topic.id)}" class="${topic.id === current ? "is-on" : ""}">${esc(topic.label)}</button>`).join("");
+async function renderSociety() {
+  const topic = document.body.dataset.topic || "";
+  const current = state.society.find((item) => item.id === topic);
+  const heading = $("#society-heading");
+  if (heading && current) heading.textContent = `Ideas sobre ${current.label.toLowerCase()}`;
+  const row = $("#society-topics");
+  if (row && !row.children.length) {
+    row.innerHTML = `<a href="/sociedad" class="${topic ? "" : "is-on"}">Todos</a>` +
+      state.society.map((item) => `<a href="/sociedad/${esc(item.id)}" class="${item.id === topic ? "is-on" : ""}">${esc(item.label)}</a>`).join("");
+  }
+  const form = $("#idea-form");
+  const gate = $("#idea-gate");
+  if (state.user) {
+    form.hidden = false;
+    gate.hidden = true;
+    $("#idea-topic").innerHTML = state.society
+      .map((item) => `<option value="${esc(item.id)}"${item.id === topic ? " selected" : ""}>${esc(item.label)}</option>`)
+      .join("");
+  } else {
+    form.hidden = true;
+    gate.hidden = false;
+  }
+  const ideas = await api(topic ? `/api/ideas?topic=${encodeURIComponent(topic)}` : "/api/ideas");
+  const list = $("#ideas");
+  if (!ideas.length) {
+    list.innerHTML = `<p class="empty">Todavía no hay ideas en este tema. Si tienes cuenta, puedes dejar la primera.</p>`;
+    return;
+  }
+  list.innerHTML = ideas.map((idea) => `<article class="card">
+    <div class="meta"><span class="badge">${esc(idea.topicLabel)}</span><span class="muted">${esc(idea.author)} · ${esc(formatDate(idea.createdAt))}</span></div>
+    <h2>${esc(idea.title)}</h2>
+    <p>${esc(idea.body)}</p>
+    <div class="actions">
+      ${idea.author === state.user?.username
+        ? `<span class="muted">${idea.supportCount} apoyos</span>`
+        : `<button class="btn btn-soft btn-small" type="button" data-action="support" data-id="${idea.id}">${idea.supported ? "Quitar apoyo" : "Apoyar"} · ${idea.supportCount}</button>`}
+    </div>
+  </article>`).join("");
+}
+
+async function renderGovernment() {
+  const data = await api("/api/gobierno");
+  const box = $("#gobierno-state");
+  if (!box || !data.open) return;
+  const when = data.formedOn ? ` desde el ${esc(data.formedOn)}` : "";
+  box.innerHTML = `<p>El seguimiento está abierto${when}. El programa y las medidas se publicarán aquí cuando tengamos el texto oficial. No se inventan.</p>`;
 }
 
 function renderStats() {
@@ -238,8 +288,9 @@ function renderAccount() {
   const user = state.user;
   const penalty = $("#penalty");
   const modLink = document.querySelector('[data-nav="moderar"]');
-  modLink.hidden = !user || user.role !== "moderator";
-  $("#alias-user").hidden = !user;
+  if (modLink) modLink.hidden = !user || user.role !== "moderator";
+  const aliasUser = $("#alias-user");
+  if (aliasUser) aliasUser.hidden = !user;
   if (user?.limited) {
     const until = user.penaltyUntil ? ` Hasta el ${formatDate(user.penaltyUntil)}.` : "";
     penalty.hidden = false;
@@ -255,8 +306,8 @@ function renderAccount() {
   $("#account").innerHTML = `<details class="account">
     <summary>${esc(user.username)}</summary>
     <div class="menu">
-      <a href="#/mias">Mis quejas</a>
-      ${user.role === "moderator" ? '<a href="#/moderar">Moderación</a>' : ""}
+      <a href="/#/mias">Mis quejas</a>
+      ${user.role === "moderator" ? '<a href="/#/moderar">Moderación</a>' : ""}
       <button type="button" data-action="password">Cambiar contraseña</button>
       <button type="button" data-action="logout">Salir</button>
     </div>
@@ -1022,24 +1073,6 @@ async function route() {
     await renderDetail(id);
     return;
   }
-  if (name === "tema" && id && state.political.some((topic) => topic.id === id)) {
-    state.filters.category = id;
-    state.category = id;
-    show("mapa");
-    renderTopics();
-    renderLegend();
-    renderReportCats();
-    await reloadPins();
-    return;
-  }
-  if (name === "mapa" && state.political.some((topic) => topic.id === state.filters.category)) {
-    state.filters.category = "";
-    renderTopics();
-    renderLegend();
-    show("mapa");
-    await reloadPins();
-    return;
-  }
   const view = ["mapa", "quejas", "como", "moderar", "mias"].includes(name) ? name : "mapa";
   show(view);
   if (view === "quejas") await renderList();
@@ -1053,7 +1086,41 @@ function bind() {
   });
   bindSheet();
 
+  $("#idea-form")?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const error = $("#idea-error");
+    error.hidden = true;
+    api("/api/ideas", {
+      method: "POST",
+      json: {
+        topic: $("#idea-topic").value,
+        title: $("#idea-title").value,
+        body: $("#idea-body").value,
+      },
+    })
+      .then(() => {
+        $("#idea-title").value = "";
+        $("#idea-body").value = "";
+        toast("Idea publicada.");
+        return renderSociety();
+      })
+      .catch((problem) => {
+        error.hidden = false;
+        error.textContent = problem.message;
+      });
+  });
+
   document.addEventListener("click", (event) => {
+    const sectionLink = event.target.closest("a[data-nav]");
+    if (sectionLink && document.body.dataset.page === "calle") {
+      const url = new URL(sectionLink.href, location.origin);
+      if (url.pathname === "/" && url.hash) {
+        event.preventDefault();
+        if (location.hash === url.hash) route().catch((problem) => toast(problem.message));
+        else location.hash = url.hash;
+        return;
+      }
+    }
     const jump = event.target.closest("[data-jump]");
     if (jump) {
       const [lat, lng, zoom] = JUMPS[jump.dataset.jump];
@@ -1061,19 +1128,10 @@ function bind() {
       state.map.setView([lat, lng], zoom);
       return;
     }
-    const topic = event.target.closest("[data-topic]");
-    if (topic) {
-      const id = topic.dataset.topic;
-      const next = id ? `#/tema/${id}` : "#/mapa";
-      if (location.hash === next) route().catch((error) => toast(error.message));
-      else location.hash = next;
-      return;
-    }
     const cat = event.target.closest("[data-cat]");
     if (cat) {
       state.filters.category = cat.dataset.cat;
       renderLegend();
-      renderTopics();
       reloadPins().catch((error) => toast(error.message));
       return;
     }
@@ -1113,7 +1171,19 @@ function bind() {
       fitSpain();
     }
     if (action === "open-review") state.modTab = "pending";
-    if (action === "report") startReport();
+    if (action === "report") {
+      if (document.body.dataset.page !== "calle") location.href = "/?reportar=1";
+      else startReport();
+    }
+    if (action === "support") {
+      if (!state.user) {
+        openAuth("login");
+        return;
+      }
+      api(`/api/ideas/${actionEl.dataset.id}/apoyo`, { method: "POST", json: {} })
+        .then(() => renderSociety())
+        .catch((problem) => toast(problem.message));
+    }
     if (action === "cancel-report") cancelReport();
     if (action === "auth") openAuth("login");
     if (action === "auth-mode") openAuth(actionEl.dataset.mode);
@@ -1125,9 +1195,10 @@ function bind() {
           state.user = null;
           renderAccount();
           reloadPins().catch(() => {});
+          if (document.body.dataset.page === "sociedad") renderSociety().catch(() => {});
           if (location.hash.startsWith("#/quejas")) renderList().catch(() => {});
           toast("Has salido.");
-          if (["moderar", "mias"].includes(location.hash.replace("#/", ""))) location.hash = "#/mapa";
+          if (document.body.dataset.page === "calle" && ["moderar", "mias"].includes(location.hash.replace("#/", ""))) location.hash = "#/mapa";
         })
         .catch((error) => toast(error.message));
     }
@@ -1304,8 +1375,13 @@ async function submitAuth(form) {
     renderAccount();
     closeModal();
     reloadPins().catch(() => {});
+    if (document.body.dataset.page === "sociedad") {
+      renderSociety().catch((error) => toast(error.message));
+      toast(mode === "register" ? "Cuenta creada." : "Has entrado.");
+      return;
+    }
     const onDetail = location.hash.startsWith("#/queja/");
-    if (result.user?.role === "moderator" && !onDetail) {
+    if (result.user?.role === "moderator" && !onDetail && document.body.dataset.page === "calle") {
       state.modTab = "pending";
       toast("Has entrado. Las quejas por aprobar están en esta bandeja.");
       if (location.hash.replace(/\/$/, "") === "#/moderar") renderMod().catch((error) => toast(error.message));
